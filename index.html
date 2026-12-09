@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cook3D — Interactive Cooking</title>
+<meta name="claude:search" content="An interactive cooking app that turns recipes into an animated, illustrated isometric kitchen. You tap the scene to step through a recipe while the ingredients and quantities for each step appear beside it, with timers, a recipe hub with collections, and a recipe importer and editor. Warm cream and sage design, like a step-by-step cookbook brought to life.">
 <meta name="description" content="Turn recipes into illustrated, interactive step-by-step cooking.">
 <meta name="theme-color" content="#f7f1e6">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -49,6 +50,8 @@ a{color:var(--sage-d)}
 .status.err{color:var(--red);border-color:#e7c0b9}
 .status i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sage);margin-right:6px;vertical-align:1px}
 .status.err i{background:var(--red)}
+.status.busy i{background:var(--amber);animation:pulse 1s infinite}
+.status.warn{color:#8a5d10}.status.warn i{background:var(--amber)}
 
 /* ---------- generic ---------- */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh)}
@@ -72,7 +75,7 @@ button.chip.on{background:var(--sage-d);color:#fff}
 .grid{display:grid;gap:16px}
 .section-title{display:flex;align-items:center;justify-content:space-between;margin:28px 0 12px}
 .section-title h2{font-size:22px}
-input[type=text],input[type=search],input[type=number],input[type=url],select,textarea{width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#fff;outline:none}
+input[type=text],input[type=password],input[type=email],input[type=search],input[type=number],input[type=url],select,textarea{width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#fff;outline:none}
 textarea{min-height:120px;resize:vertical;line-height:1.5}
 input:focus,select:focus,textarea:focus{border-color:var(--sage);box-shadow:0 0 0 3px rgba(138,166,138,.2)}
 label.f{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin:0 0 6px}
@@ -1555,7 +1558,20 @@ const LOGO = `<svg viewBox="0 0 40 40"><ellipse cx="20" cy="27" rx="13" ry="5" f
 /* ---------------- data layer (local; mirrors the Supabase "entries" table) ---------------- */
 const SaveUI = { state: 'ok', at: null };
 function setSave(state) { SaveUI.state = state; SaveUI.at = new Date(); $$('.status').forEach(paintStatus); }
-function paintStatus(el) { const t = SaveUI.at ? SaveUI.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''; el.classList.toggle('err', SaveUI.state === 'err'); el.innerHTML = SaveUI.state === 'err' ? '<i></i>Not saved — device storage full' : `<i></i>Saved on this device${t ? ' · ' + t : ''}`; }
+function paintStatus(el) {
+  const hm = d => d ? new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  const t = hm(SaveUI.at); let txt, cls = '';
+  if (SaveUI.state === 'err') { txt = 'Not saved — device storage full'; cls = 'err'; }
+  else if (typeof Sync !== 'undefined' && Sync.user) {
+    const st = Sync.state;
+    if (st === 'syncing') { txt = 'Syncing…'; cls = 'busy'; }
+    else if (st === 'offline') { txt = 'Offline — saved here, will sync'; cls = 'warn'; }
+    else if (st === 'error') { txt = 'Sync problem — retrying'; cls = 'err'; }
+    else if (Sync.pending()) { txt = 'Saving to cloud…'; cls = 'busy'; }
+    else txt = `Saved & synced${Sync.lastSync ? ' · ' + hm(Sync.lastSync) : ''}`;
+  } else txt = `Saved on this device${t ? ' · ' + t : ''}`;
+  el.className = 'status ' + cls; el.innerHTML = `<i></i>${txt}`;
+}
 const statusHTML = () => { const d = document.createElement('span'); d.className = 'status'; paintStatus(d); return d.outerHTML; };
 
 const Store = {
@@ -1567,9 +1583,12 @@ const Store = {
   put(mod, content, id) {
     const now = new Date().toISOString(); let e = id && this.get(id);
     if (e) { e.content = content; e.updated_at = now; } else { e = { id: id || uid(mod), user_id: 'local', mod, content, created_at: now, updated_at: now }; this.data.push(e); }
-    this.persist(); return e;
+    this.persist(); Sync.touch(e.id); return e;
   },
-  del(id) { this.data = this.data.filter(e => e.id !== id); this.persist(); }
+  del(id) { const had = this.get(id); this.data = this.data.filter(e => e.id !== id); this.persist(); if (had) Sync.tomb(id); },
+  /* used by sync: change local copy without queueing it for upload */
+  rawPut(e) { const i = this.data.findIndex(x => x.id === e.id); const v = { id: e.id, user_id: 'local', mod: e.mod, content: e.content, created_at: e.created_at, updated_at: e.updated_at }; if (i >= 0) this.data[i] = v; else this.data.push(v); },
+  rawDel(id) { this.data = this.data.filter(e => e.id !== id); }
 };
 const Files = {
   db: null,
@@ -1579,6 +1598,161 @@ const Files = {
   get(id) { return this.tx('readonly', s => s.get(id)); },
   del(id) { return this.tx('readwrite', s => s.delete(id)); }
 };
+
+/* =====================================================================
+   CLOUD SYNC (Phase 2) — Supabase auth, database and private file storage.
+   The device keeps a full local copy (works offline); changes are queued
+   and pushed when online. Conflicts: the newer updated_at wins.
+   Only the project URL and the *publishable / anon* key are used here —
+   never a service_role / secret key and never an AI key.
+   ===================================================================== */
+const SB_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
+const BUCKET = 'cook3d-files';
+const Sync = {
+  CFG: 'cook3d.cloud.v1', META: 'cook3d.sync.v1',
+  client: null, user: null, state: 'idle', lastSync: null, timer: null, retryMs: 3000, busy: false, again: false, lastError: '',
+  m: { dirty: [], deleted: [], synced: [], files: [], fileDeletes: [], lastSync: null, owner: null },
+  loadMeta() { try { Object.assign(this.m, JSON.parse(localStorage.getItem(this.META) || '{}')); } catch (e) {} this.lastSync = this.m.lastSync; },
+  saveMeta() { try { localStorage.setItem(this.META, JSON.stringify(this.m)); } catch (e) {} },
+  config() {
+    const g = window.COOK3D_CONFIG; if (g && g.supabaseUrl && g.supabaseAnonKey) return { url: g.supabaseUrl, key: g.supabaseAnonKey, fixed: true };
+    try { return JSON.parse(localStorage.getItem(this.CFG) || 'null'); } catch (e) { return null; }
+  },
+  pending() { return this.m.dirty.length + this.m.deleted.length + this.m.files.length + this.m.fileDeletes.length; },
+  touch(id) { if (!this.m.dirty.includes(id)) this.m.dirty.push(id); this.m.deleted = this.m.deleted.filter(x => x !== id); this.saveMeta(); this.schedule(); },
+  tomb(id) { this.m.dirty = this.m.dirty.filter(x => x !== id); if (!this.m.deleted.includes(id)) this.m.deleted.push(id); this.saveMeta(); this.schedule(); },
+  queueFile(fid, mime) { this.m.files.push({ fid, mime }); this.saveMeta(); this.schedule(); },
+  queueFileDelete(fid) { this.m.files = this.m.files.filter(f => f.fid !== fid); this.m.fileDeletes.push(fid); this.saveMeta(); this.schedule(); },
+  ui(state) { this.state = state; $$('.status').forEach(paintStatus); if (location.hash.startsWith('#/settings') && !this._inSettingsPaint) { this._inSettingsPaint = true; renderSettings().finally(() => { this._inSettingsPaint = false; }); } },
+  schedule(ms = 1500) { $$('.status').forEach(paintStatus); if (!this.user) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.run(), ms); },
+  async loadLib() { if (window.supabase && window.supabase.createClient) return; await loadScript(SB_LIB); if (!window.supabase) throw new Error('Supabase library did not load'); },
+  async init() {
+    this.loadMeta(); const cfg = this.config(); if (!cfg) return;
+    try {
+      await this.loadLib();
+      this.client = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'cook3d-auth' } });
+      const { data } = await this.client.auth.getSession();
+      this.setUser(data && data.session ? data.session.user : null);
+      this.client.auth.onAuthStateChange((_ev, sess) => this.setUser(sess ? sess.user : null));
+    } catch (e) { console.warn(e); this.lastError = 'Could not reach Supabase: ' + e.message; this.ui(navigator.onLine ? 'error' : 'offline'); }
+  },
+  setUser(u) {
+    const was = this.user && this.user.id; this.user = u || null;
+    if (this.user && this.user.id !== was) {
+      if (this.m.owner && this.m.owner !== this.user.id) { this.m = { dirty: [], deleted: [], synced: [], files: [], fileDeletes: [], lastSync: null, owner: null }; }
+      if (!this.m.owner) { this.m.owner = this.user.id; Store.data.forEach(e => { if (!this.m.dirty.includes(e.id)) this.m.dirty.push(e.id); }); }
+      this.saveMeta(); this.run();
+    }
+    if (!this.user) this.ui('idle');
+  },
+  retry() { clearTimeout(this.timer); this.timer = setTimeout(() => this.run(), this.retryMs); this.retryMs = Math.min(this.retryMs * 2, 60000); },
+  async run() {
+    if (!this.client || !this.user) return;
+    if (this.busy) { this.again = true; return; }
+    if (!navigator.onLine) { this.ui('offline'); return; }
+    this.busy = true; this.ui('syncing');
+    try {
+      const changed = await this.pull();
+      await this.push(); await this.pushFiles();
+      this.m.lastSync = this.lastSync = new Date().toISOString(); this.saveMeta(); this.retryMs = 3000; this.lastError = '';
+      this.busy = false; this.ui('synced');
+      if (changed) refreshAfterSync();
+    } catch (e) {
+      console.warn('sync', e); this.busy = false; this.lastError = e.message || String(e);
+      this.ui(navigator.onLine ? 'error' : 'offline'); this.retry();
+    }
+    if (this.again) { this.again = false; this.schedule(300); }
+  },
+  async pull() {
+    const rows = []; const page = 500;
+    for (let from = 0; ; from += page) {
+      const { data, error } = await this.client.from('entries').select('id,mod,content,created_at,updated_at').order('id').range(from, from + page - 1);
+      if (error) throw new Error(error.message); rows.push(...data); if (data.length < page) break;
+    }
+    const remote = new Map(rows.map(r => [r.id, r])); let changed = false;
+    const tomb = new Set(this.m.deleted), dirty = new Set(this.m.dirty), synced = new Set(this.m.synced);
+    const first = !this.m.lastSync, seedId = /^(col_|demo_|settings$)/;
+    rows.forEach(r => {
+      if (tomb.has(r.id)) return;
+      const l = Store.get(r.id);
+      if (!l) { Store.rawPut(r); changed = true; }
+      else if (first && seedId.test(r.id)) { Store.rawPut(r); dirty.delete(r.id); changed = true; }
+      else if (String(r.updated_at) > String(l.updated_at)) { Store.rawPut(r); dirty.delete(r.id); changed = true; }
+      else if (String(r.updated_at) === String(l.updated_at)) dirty.delete(r.id);
+      synced.add(r.id);
+    });
+    // removed on another device: was synced before, now gone remotely, not changed here
+    Store.data.slice().forEach(e => { if (synced.has(e.id) && !remote.has(e.id) && !dirty.has(e.id)) { Store.rawDel(e.id); synced.delete(e.id); changed = true; } });
+    this.m.dirty = [...dirty]; this.m.synced = [...synced]; this.saveMeta();
+    if (changed) { try { localStorage.setItem(Store.KEY, JSON.stringify(Store.data)); } catch (e) {} }
+    return changed;
+  },
+  async push() {
+    if (this.m.deleted.length) {
+      const ids = this.m.deleted.slice();
+      const { error } = await this.client.from('entries').delete().in('id', ids);
+      if (error) throw new Error(error.message);
+      this.m.deleted = this.m.deleted.filter(x => !ids.includes(x)); this.m.synced = this.m.synced.filter(x => !ids.includes(x)); this.saveMeta();
+    }
+    while (this.m.dirty.length) {
+      const ids = this.m.dirty.slice(0, 100);
+      const rows = ids.map(id => Store.get(id)).filter(Boolean).map(e => ({ id: e.id, user_id: this.user.id, mod: e.mod, content: e.content, created_at: e.created_at, updated_at: e.updated_at }));
+      if (rows.length) { const { error } = await this.client.from('entries').upsert(rows, { onConflict: 'user_id,id' }); if (error) throw new Error(error.message); }
+      this.m.dirty = this.m.dirty.filter(x => !ids.includes(x));
+      ids.forEach(id => { if (Store.get(id) && !this.m.synced.includes(id)) this.m.synced.push(id); });
+      this.saveMeta();
+    }
+  },
+  path(fid) { return `${this.user.id}/${fid}`; },
+  async pushFiles() {
+    for (const fid of this.m.fileDeletes.slice()) {
+      const { error } = await this.client.storage.from(BUCKET).remove([this.path(fid)]); if (error) throw new Error(error.message);
+      this.m.fileDeletes = this.m.fileDeletes.filter(x => x !== fid); this.saveMeta();
+    }
+    for (const f of this.m.files.slice()) {
+      let blob = null; try { blob = await Files.get(f.fid); } catch (e) {}
+      if (blob) { const { error } = await this.client.storage.from(BUCKET).upload(this.path(f.fid), blob, { upsert: true, contentType: f.mime || blob.type || 'application/octet-stream' }); if (error) throw new Error(error.message); }
+      this.m.files = this.m.files.filter(x => x.fid !== f.fid); this.saveMeta();
+    }
+  },
+  async fetchFile(fid) {
+    if (!this.client || !this.user) return null;
+    const { data, error } = await this.client.storage.from(BUCKET).download(this.path(fid));
+    if (error || !data) return null; try { await Files.put(fid, data); } catch (e) {} return data;
+  },
+  /* settings actions */
+  async connect(url, key) {
+    url = String(url || '').trim().replace(/\/+$/, ''); key = String(key || '').trim();
+    if (!/^https:\/\/[a-z0-9-]+\.supabase\.(co|in)$/i.test(url) && !/^https:\/\/[^\s/]+$/i.test(url)) throw new Error('The Project URL should look like https://abcdefgh.supabase.co');
+    if (/^sb_secret_/i.test(key)) throw new Error('That is a SECRET key. Use the publishable (anon public) key — never put a secret key in the app.');
+    try { const p = JSON.parse(atob(key.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); if (p.role === 'service_role') throw new Error('That is the service_role key. Use the anon public key — the service_role key must never be in the app.'); } catch (e) { if (/service_role/.test(e.message)) throw e; }
+    await this.loadLib();
+    const c = window.supabase.createClient(url, key, { auth: { persistSession: false } });
+    const { error } = await c.from('entries').select('id').limit(1);
+    if (error && /does not exist|schema cache|relation/i.test(error.message)) throw new Error('Connected, but the "entries" table is missing. Run supabase/schema.sql in the SQL Editor first.');
+    if (error && /invalid api key|jwt|apikey|unauthorized/i.test(error.message)) throw new Error('Supabase rejected the key. Copy the anon public key again.');
+    if (error && !/permission denied/i.test(error.message)) throw new Error(error.message);
+    localStorage.setItem(this.CFG, JSON.stringify({ url, key })); this.client = null; await this.init();
+  },
+  disconnect() { localStorage.removeItem(this.CFG); this.client = null; this.user = null; this.ui('idle'); },
+  redirect() { return location.origin + location.pathname; },
+  async signIn(email, password) { const { error } = await this.client.auth.signInWithPassword({ email, password }); if (error) throw new Error(error.message); },
+  async signUp(email, password) { const { data, error } = await this.client.auth.signUp({ email, password, options: { emailRedirectTo: this.redirect() } }); if (error) throw new Error(error.message); return !(data && data.session); },
+  async magic(email) { const { error } = await this.client.auth.signInWithOtp({ email, options: { emailRedirectTo: this.redirect() } }); if (error) throw new Error(error.message); },
+  async signOut() {
+    if (this.pending() && navigator.onLine) { try { await this.run(); } catch (e) {} }
+    await this.client.auth.signOut();
+    // remove this account's copy from the device so the next person starts clean
+    localStorage.removeItem(Store.KEY); localStorage.removeItem(this.META); try { indexedDB.deleteDatabase('cook3d-files'); Files.db = null; } catch (e) {}
+    this.m = { dirty: [], deleted: [], synced: [], files: [], fileDeletes: [], lastSync: null, owner: null }; this.lastSync = null; this.user = null;
+    Store.load(); seed(); thumbCache.clear(); this.ui('idle');
+  }
+};
+function refreshAfterSync() {
+  thumbCache.clear();
+  if (Cook.el || Editor.draft || document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || $('.modal-bg')) return;
+  route(true);
+}
 
 const DEFAULT_SETTINGS = { units: 'metric', speed: 1, lang: 'en', seeded: false, recent: [], hintSeen: 0 };
 const settings = () => Object.assign({}, DEFAULT_SETTINGS, (Store.get('settings') || {}).content || {});
@@ -1951,7 +2125,7 @@ async function doExtract() {
   if (!imp.text.trim()) { toast('Paste or type the recipe text first'); return; }
   const r = Parser.parse(imp.text); if (!r) { toast('Nothing to extract'); return; }
   r.source = { type: imp.src, name: imp.file ? imp.file.name : null, mime: imp.file ? imp.file.type : null, size: imp.file ? imp.file.size : null, url: imp.url || null, original_text: imp.text.slice(0, 20000) };
-  if (imp.file) { try { const fid = uid('file'); await Files.put(fid, imp.file); r.source.file_id = fid; } catch (e) { console.warn(e); toast('Could not store the original file on this device'); } }
+  if (imp.file) { try { const fid = uid('file'); await Files.put(fid, imp.file); r.source.file_id = fid; Sync.queueFile(fid, imp.file.type); } catch (e) { console.warn(e); toast('Could not store the original file on this device'); } }
   Editor.open(r, true);
 }
 
@@ -2029,6 +2203,26 @@ function normalize(d) {
 }
 
 /* ---------------- settings ---------------- */
+function accountCard() {
+  const cfg = Sync.config();
+  if (!cfg) return `<div class="card set" style="padding:16px 18px"><b>Account & cloud sync</b><p class="small muted" style="margin:6px 0 12px">Off — recipes are saved on this device only. Connect your Cook3D Supabase project to sign in, keep recipes safe in the cloud and use them on iPad and iPhone.</p>
+    <label class="f">Project URL</label><input type="url" data-cf="url" placeholder="https://abcdefgh.supabase.co" autocomplete="off" autocapitalize="off">
+    <label class="f" style="margin-top:10px">Publishable key (anon public)</label><input type="text" data-cf="key" placeholder="eyJ… or sb_publishable_…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <p class="small muted">Find both in Supabase → Project Settings → API. Only the <b>anon / publishable</b> key belongs here. Never paste the service_role or secret key.</p>
+    <div class="row"><button class="btn pri" data-act="cloudconnect">Connect</button></div></div>`;
+  const host = esc(String(cfg.url).replace(/^https:\/\//, ''));
+  if (!Sync.client) return `<div class="card set" style="padding:16px 18px"><b>Account & cloud sync</b><p class="small" style="color:var(--red)">${esc(Sync.lastError || 'Connecting to Supabase…')}</p><div class="row"><button class="btn sm" data-act="cloudretry">Try again</button>${cfg.fixed ? '' : '<button class="btn sm ghost" data-act="clouddisconnect">Disconnect project</button>'}</div></div>`;
+  if (!Sync.user) return `<div class="card set" style="padding:16px 18px"><b>Sign in</b><p class="small muted" style="margin:6px 0 12px">Connected to ${host}. Sign in to sync your recipes. Recipes already on this device are uploaded to your account.</p>
+    <label class="f">Email</label><input type="text" inputmode="email" autocomplete="username" autocapitalize="off" data-cf="email">
+    <label class="f" style="margin-top:10px">Password</label><input type="password" autocomplete="current-password" data-cf="pw">
+    <div class="row" style="margin-top:12px"><button class="btn pri" data-act="signin">Sign in</button><button class="btn" data-act="signup">Create account</button><button class="btn ghost" data-act="magic">Email me a sign-in link</button></div>
+    ${cfg.fixed ? '' : '<p class="small muted" style="margin-bottom:0"><button class="btn ghost sm" data-act="clouddisconnect">Disconnect project</button></p>'}</div>`;
+  const st = { syncing: 'Syncing now…', offline: 'Offline — changes are saved here and will sync when you are back online', error: 'Sync problem — retrying automatically', synced: 'Up to date', idle: 'Up to date' }[Sync.state] || '';
+  return `<div class="card set"><div class="it"><div class="t"><b>Signed in as ${esc(Sync.user.email || '')}</b><span>${esc(st)}${Sync.lastSync ? ' · last sync ' + new Date(Sync.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}${Sync.pending() ? ` · ${Sync.pending()} change${Sync.pending() > 1 ? 's' : ''} waiting` : ''}${Sync.lastError && Sync.state === 'error' ? ` · ${esc(Sync.lastError)}` : ''}</span></div><button class="btn sm" data-act="syncnow">Sync now</button><button class="btn sm" data-act="signout">Sign out</button></div>
+    <div class="it"><div class="t"><b>Cloud project</b><span>${host} · recipes, collections, notes, favourites, progress and settings sync between your devices</span></div></div></div>`;
+}
+const cf = k => ($(`[data-cf="${k}"]`) || {}).value || '';
+async function busyBtn(b, fn) { const t = b.innerHTML; b.disabled = true; b.innerHTML = 'Please wait…'; try { await fn(); } catch (e) { toast(e.message || String(e)); } finally { if (b.isConnected) { b.disabled = false; b.innerHTML = t; } } }
 async function renderSettings() {
   setNav('settings');
   const s = settings(); let est = '';
@@ -2036,12 +2230,13 @@ async function renderSettings() {
   const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${String(s[key]) === String(v) ? 'on' : ''}" data-act="setopt" data-k="${key}" data-v="${v}">${l}</button>`).join('')}</div>`;
   const STAT = [
     ['Implemented', 'Interactive isometric SVG kitchen; reusable ingredient, equipment, action and effects libraries; state continuity between steps; tap-to-progress; ingredient sidebar; independent timers; Recipe Hub with collections, tags, favourites, search; recipe editor; local saving; JSON backup/restore; Home Screen install; two demo recipes'],
-    ['Simulated', 'Recipe interpreter: a local rule-based parser stands in for the AI (text and text-based PDFs only). Account: local mode only'],
-    ['Planned', 'Phase 2 Supabase sign-in, cloud sync and private file storage (SQL included) · Phase 3 AI conversion of PDFs and photos (Edge Function draft included) · Phase 4 video conversion · Phase 5 more ingredients, equipment, viewing angles, voice guidance and languages']
+    ['Implemented', 'Phase 2: Supabase sign-in, cloud database with per-user security, private file storage, autosave, sync between devices, offline editing with automatic retry, save-status indicator (needs your own Supabase project to switch on)'],
+    ['Simulated', 'Recipe interpreter: a local rule-based parser stands in for the AI (text and text-based PDFs only)'],
+    ['Planned', 'Phase 3 AI conversion of PDFs and photos (Edge Function draft included) · Phase 4 video conversion · Phase 5 more ingredients, equipment, viewing angles, voice guidance and languages']
   ];
   view().innerHTML = `<div class="topline"><h1>Settings</h1><div class="spacer"></div>${statusHTML()}</div>
   <div class="grid" style="max-width:860px">
-  <div class="card set"><div class="it"><div class="t"><b>Account</b><span>Local mode — recipes are saved on this device only. Sign-in and sync across devices arrive with Supabase (Phase 2).</span></div><button class="btn sm" disabled>Sign out</button></div></div>
+  ${accountCard()}
   <div class="card set">
     <div class="it"><div class="t"><b>Measurement units</b><span>Changes how quantities are shown while cooking</span></div>${seg('units', [['metric', 'Metric'], ['imperial', 'US / Imperial']])}</div>
     <div class="it"><div class="t"><b>Default animation speed</b><span>You can also change speed inside cooking mode</span></div>${seg('speed', [[0.5, '0.5×'], [1, '1×'], [1.5, '1.5×'], [2, '2×']])}</div>
@@ -2056,7 +2251,7 @@ async function renderSettings() {
     <div class="it"><div class="t"><b>Delete all local data</b><span>Removes every recipe, note and file from this device</span></div><button class="btn sm danger" data-act="wipe">Delete…</button></div>
   </div>
   <div class="card set"><div class="it"><div class="t"><b>AI configuration</b><span>Not configured. AI conversion will run through a secure server function (Supabase Edge Function) so no API key is ever stored in the app. Files are sent to the AI service only when you request a conversion.</span></div><span class="chip amber">Phase 3</span></div>
-    <div class="it"><div class="t"><b>Cloud storage</b><span>Not connected — local device storage in use</span></div><span class="chip amber">Phase 2</span></div></div>
+    <div class="it"><div class="t"><b>File storage in the cloud</b><span>${Sync.user ? `Original PDFs, photos and videos are uploaded to your private bucket${Sync.m.files.length ? ` · ${Sync.m.files.length} waiting to upload` : ''}` : 'Original files are kept on this device until you sign in'}</span></div><span class="chip ${Sync.user ? '' : 'amber'}">${Sync.user ? 'On' : 'Off'}</span></div></div>
   <div class="card set" style="padding:14px 18px"><b>Feature status</b><table class="status-t" style="margin-top:8px">${STAT.map(([k, v]) => `<tr><td style="width:120px"><span class="chip ${k === 'Implemented' ? '' : 'amber'}">${k}</span></td><td>${esc(v)}</td></tr>`).join('')}</table><p class="small muted">Cook3D ${APP_VERSION} · engine actions: ${Cook3D.SUPPORTED_ACTIONS.length} · ingredients: ${Object.keys(Cook3D.ASSETS).length - 1} · equipment: ${Object.keys(Cook3D.EQUIP).length}</p></div>
   </div>`;
   const rf = $('[data-restore]'); rf.addEventListener('change', () => rf.files[0] && restoreBackup(rf.files[0]));
@@ -2201,7 +2396,7 @@ const Cook = {
 /* =====================================================================
    ROUTER + GLOBAL ACTIONS
    ===================================================================== */
-function route() {
+function route(keepScroll) {
   const h = location.hash.replace(/^#\/?/, '') || 'home';
   const [path, qs] = h.split('?'); const parts = path.split('/').map(decodeURIComponent); const params = new URLSearchParams(qs || '');
   if (parts[0] !== 'cook' && Cook.el) Cook.close();
@@ -2218,7 +2413,7 @@ function route() {
     }
     default: renderHome();
   }
-  if (parts[0] !== 'cook') window.scrollTo(0, 0);
+  if (parts[0] !== 'cook' && keepScroll !== true) window.scrollTo(0, 0);
 }
 function lastSessionRecipe() { const s = Store.all('cooking_session').filter(e => !e.content.completed && getRecipe(e.content.recipe_id)).sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0]; return s ? s.content.recipe_id : (getRecipe('demo_pho_ga') ? 'demo_pho_ga' : (recipes()[0] || {}).id); }
 
@@ -2245,11 +2440,19 @@ const ACT = {
   serv: b => { const r = getRecipe(b.dataset.id); detailServ[r.id] = Math.max(1, (detailServ[r.id] || r.servings || 1) + +b.dataset.d); renderDetail(r.id); },
   edit: b => { const r = getRecipe(b.dataset.id); if (r) Editor.open(r, false); },
   export: b => { const r = getRecipe(b.dataset.id); download(`${slug(r.title)}.cook3d.json`, JSON.stringify(r, null, 2)); },
-  delrecipe: async b => { const r = getRecipe(b.dataset.id); if (await confirmBox('Delete recipe?', `"${r.title}" and its cooking progress will be deleted from this device.`)) { Store.del(r.id); Store.del('fav_' + r.id); Store.del('session_' + r.id); if (r.source && r.source.file_id) Files.del(r.source.file_id).catch(() => {}); toast('Recipe deleted'); location.hash = '#/recipes'; } },
-  openfile: async b => { try { const blob = await Files.get(b.dataset.id); if (!blob) return toast('Original file not found on this device'); window.open(URL.createObjectURL(blob), '_blank'); } catch (e) { toast('Could not open file'); } },
+  delrecipe: async b => { const r = getRecipe(b.dataset.id); if (await confirmBox('Delete recipe?', `"${r.title}" and its cooking progress will be deleted from this device.`)) { Store.del(r.id); Store.del('fav_' + r.id); Store.del('session_' + r.id); if (r.source && r.source.file_id) { Files.del(r.source.file_id).catch(() => {}); Sync.queueFileDelete(r.source.file_id); } toast('Recipe deleted'); location.hash = '#/recipes'; } },
+  openfile: async b => { try { let blob = await Files.get(b.dataset.id); if (!blob && Sync.user) { toast('Downloading original from the cloud…'); blob = await Sync.fetchFile(b.dataset.id); } if (!blob) return toast(Sync.user ? 'Original file not found' : 'Original file is not on this device — sign in to fetch it from the cloud'); window.open(URL.createObjectURL(blob), '_blank'); } catch (e) { toast('Could not open file'); } },
   addnote: b => { const t = $('[data-note]').value.trim(); if (!t) return; Store.put('cooking_note', { recipe_id: b.dataset.id, text: t }); renderDetail(b.dataset.id); },
   delnote: async b => { if (await confirmBox('Delete note?', 'This cooking note will be removed.')) { Store.del(b.dataset.id); renderDetail(b.dataset.r); } },
   newrecipe: () => Editor.blank(),
+  cloudconnect: b => busyBtn(b, async () => { await Sync.connect(cf('url'), cf('key')); toast('Connected — now sign in'); renderSettings(); }),
+  cloudretry: b => busyBtn(b, async () => { await Sync.init(); renderSettings(); }),
+  clouddisconnect: async () => { if (await confirmBox('Disconnect project?', 'Cook3D will stop syncing on this device. Recipes on this device stay here.', 'Disconnect', false)) { Sync.disconnect(); renderSettings(); } },
+  signin: b => busyBtn(b, async () => { if (!cf('email') || !cf('pw')) throw new Error('Enter your email and password'); await Sync.signIn(cf('email').trim(), cf('pw')); toast('Signed in — syncing your recipes'); }),
+  signup: b => busyBtn(b, async () => { if (!cf('email') || cf('pw').length < 6) throw new Error('Enter an email and a password of at least 6 characters'); const confirm = await Sync.signUp(cf('email').trim(), cf('pw')); toast(confirm ? 'Check your email to confirm your account, then sign in' : 'Account created — syncing'); }),
+  magic: b => busyBtn(b, async () => { if (!cf('email')) throw new Error('Enter your email'); await Sync.magic(cf('email').trim()); toast('Sign-in link sent — open it on this device'); }),
+  syncnow: b => busyBtn(b, async () => { await Sync.run(); if (Sync.state === 'error') throw new Error('Sync problem: ' + Sync.lastError); toast('Up to date'); }),
+  signout: async () => { const p = Sync.pending(); const msg = p && !navigator.onLine ? `${p} change${p > 1 ? 's have' : ' has'} not reached the cloud yet because you are offline. Signing out now removes ${p > 1 ? 'them' : 'it'} from this device.` : 'Your recipes stay in your account. The copy on this device is removed.'; if (await confirmBox('Sign out?', msg, 'Sign out', !!(p && !navigator.onLine))) { await Sync.signOut(); toast('Signed out'); renderSettings(); } },
   src: b => { imp = { src: b.dataset.id, text: imp.text, file: null, url: '', fileUrl: null, status: '' }; if (b.dataset.id === 'manual') { Editor.blank(); return; } renderImport(); },
   sample: () => { imp.text = SAMPLE_TEXT; renderImport(); },
   extract: () => doExtract(),
@@ -2265,7 +2468,7 @@ const ACT = {
   setopt: b => { const k = b.dataset.k; let v = b.dataset.v; if (k === 'speed') v = +v; saveSettings({ [k]: v }); renderSettings(); },
   backup: () => download(`cook3d-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ app: 'cook3d', version: 1, exported_at: new Date().toISOString(), entries: Store.data }, null, 2)),
   demos: () => { const n = restoreDemos(false); toast(n ? `${n} demo recipe${n > 1 ? 's' : ''} restored` : 'Demo recipes are already here'); },
-  wipe: async () => { if (await confirmBox('Delete all local data?', 'Every recipe, collection, note, timer and stored file on this device will be deleted. Export a backup first if you want to keep them.', 'Delete everything')) { localStorage.removeItem(Store.KEY); localStorage.removeItem(Timers.KEY); try { indexedDB.deleteDatabase('cook3d-files'); } catch (e) {} Store.load(); Timers.load(); Timers.paint(); seed(); thumbCache.clear(); toast('Local data deleted — demo recipes restored'); location.hash = '#/home'; } }
+  wipe: async () => { if (Sync.user) { if (await confirmBox('Remove data from this device?', 'You are signed in, so your recipes stay safe in the cloud. This signs you out and removes the copy on this device.', 'Sign out & remove')) { await Sync.signOut(); toast('Signed out — device copy removed'); location.hash = '#/home'; } return; } if (await confirmBox('Delete all local data?', 'Every recipe, collection, note, timer and stored file on this device will be deleted. Export a backup first if you want to keep them.', 'Delete everything')) { localStorage.removeItem(Store.KEY); localStorage.removeItem(Timers.KEY); try { indexedDB.deleteDatabase('cook3d-files'); } catch (e) {} Store.load(); Timers.load(); Timers.paint(); seed(); thumbCache.clear(); toast('Local data deleted — demo recipes restored'); location.hash = '#/home'; } }
 };
 
 function init() {
@@ -2280,8 +2483,13 @@ function init() {
   addEventListener('storage', e => { if (e.key === Store.KEY) { Store.load(); if (!Cook.el) route(); } });
   setInterval(() => Timers.tick(), 500); Timers.paint();
   route();
+  Sync.init();
+  addEventListener('online', () => Sync.run());
+  addEventListener('offline', () => Sync.user && Sync.ui('offline'));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Sync.run(); });
+  setInterval(() => { if (document.visibilityState === 'visible' && !Sync.busy) Sync.run(); }, 60000);
   if ('serviceWorker' in navigator && /^https:|localhost|127\.0\.0\.1/.test(location.href)) navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.Cook3DApp = { Store, Parser, Cook, Timers, Editor, settings };
+  window.Cook3DApp = { Store, Parser, Cook, Timers, Editor, settings, Sync };
 }
 init();
 })();
