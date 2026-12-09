@@ -1,0 +1,464 @@
+{
+  "id": "demo_tomato_egg",
+  "title": "Tomato & Egg Stir-fry",
+  "subtitle": "Cà chua xào trứng",
+  "description": "Soft scrambled eggs folded into juicy, lightly seasoned tomatoes. A second demo showing the same engine with a pan, mixing bowl and plate.",
+  "cuisine": "Vietnamese",
+  "category": "Main dishes",
+  "servings": 2,
+  "prep_time_minutes": 5,
+  "cook_time_minutes": 8,
+  "tags": [
+    "quick",
+    "eggs",
+    "demo"
+  ],
+  "demo": true,
+  "illustrative": true,
+  "note": "Demonstration recipe: quantities and times are illustrative example values.",
+  "equipment": [
+    {
+      "id": "board",
+      "type": "cutting_board",
+      "label": "Cutting board"
+    },
+    {
+      "id": "bowl_01",
+      "type": "bowl",
+      "label": "Mixing bowl"
+    },
+    {
+      "id": "pan_01",
+      "type": "pan",
+      "label": "Frying pan"
+    },
+    {
+      "id": "plate_01",
+      "type": "plate",
+      "label": "Serving plate"
+    }
+  ],
+  "ingredients": [
+    {
+      "id": "eggs",
+      "name": "Eggs",
+      "quantity": 3,
+      "unit": "pc",
+      "asset": "egg"
+    },
+    {
+      "id": "tomatoes",
+      "name": "Tomatoes",
+      "quantity": 2,
+      "unit": "medium",
+      "asset": "tomato",
+      "preparation": "cut into wedges"
+    },
+    {
+      "id": "spring_onion",
+      "name": "Spring onion",
+      "quantity": 2,
+      "unit": "stalks",
+      "asset": "spring_onion",
+      "preparation": "chopped"
+    },
+    {
+      "id": "oil",
+      "name": "Cooking oil",
+      "quantity": 1.5,
+      "unit": "tbsp",
+      "asset": "oil"
+    },
+    {
+      "id": "fish_sauce",
+      "name": "Fish sauce",
+      "quantity": 1,
+      "unit": "tsp",
+      "asset": "fish_sauce"
+    },
+    {
+      "id": "sugar",
+      "name": "Sugar",
+      "quantity": 0.5,
+      "unit": "tsp",
+      "asset": "sugar"
+    },
+    {
+      "id": "salt",
+      "name": "Salt",
+      "quantity": null,
+      "unit": "pinch",
+      "asset": "salt",
+      "to_taste": true
+    },
+    {
+      "id": "pepper",
+      "name": "Black pepper",
+      "quantity": null,
+      "unit": "pinch",
+      "asset": "pepper",
+      "to_taste": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "te_1",
+      "order": 1,
+      "title": "Cut the vegetables",
+      "instruction": "Cut the tomatoes into wedges and chop the spring onion.",
+      "action": "slice",
+      "target": "board",
+      "equipment": [
+        "cutting_board",
+        "knife"
+      ],
+      "ingredients": [
+        {
+          "ingredient_id": "tomatoes",
+          "quantity": 2,
+          "unit": "medium"
+        },
+        {
+          "ingredient_id": "spring_onion",
+          "quantity": 2,
+          "unit": "stalks"
+        }
+      ],
+      "animation": {
+        "type": "slice",
+        "duration_seconds": 5
+      },
+      "state_changes": [
+        {
+          "operation": "transform",
+          "ingredient_id": "tomatoes",
+          "state": "wedges",
+          "target": "board"
+        },
+        {
+          "operation": "transform",
+          "ingredient_id": "spring_onion",
+          "state": "chopped",
+          "target": "board"
+        }
+      ]
+    },
+    {
+      "id": "te_2",
+      "order": 2,
+      "title": "Beat the eggs",
+      "instruction": "Crack the eggs into the mixing bowl, add a pinch of salt and whisk until smooth.",
+      "action": "whisk",
+      "target": "bowl_01",
+      "equipment": [
+        "bowl",
+        "whisk"
+      ],
+      "ingredients": [
+        {
+          "ingredient_id": "eggs",
+          "quantity": 3,
+          "unit": "pc"
+        },
+        {
+          "ingredient_id": "salt",
+          "quantity": null,
+          "unit": "pinch"
+        }
+      ],
+      "animation": {
+        "type": "sequence",
+        "sequence": [
+          {
+            "action": "crack",
+            "duration_seconds": 3.5,
+            "state_changes": [
+              {
+                "target": "bowl_01",
+                "operation": "add",
+                "ingredient_id": "eggs",
+                "state": "cracked"
+              }
+            ]
+          },
+          {
+            "action": "season",
+            "duration_seconds": 2.5,
+            "state_changes": [
+              {
+                "target": "bowl_01",
+                "operation": "add",
+                "ingredient_id": "salt"
+              }
+            ]
+          },
+          {
+            "action": "whisk",
+            "duration_seconds": 4,
+            "state_changes": [
+              {
+                "operation": "transform",
+                "ingredient_id": "eggs",
+                "state": "beaten"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "te_3",
+      "order": 3,
+      "title": "Heat the oil",
+      "instruction": "Add the oil to the frying pan and heat over medium heat until it shimmers.",
+      "action": "heat",
+      "target": "pan_01",
+      "equipment": [
+        "pan",
+        "stove"
+      ],
+      "ingredients": [
+        {
+          "ingredient_id": "oil",
+          "quantity": 1.5,
+          "unit": "tbsp"
+        }
+      ],
+      "animation": {
+        "type": "sequence",
+        "sequence": [
+          {
+            "action": "pour",
+            "duration_seconds": 3.5,
+            "state_changes": [
+              {
+                "target": "pan_01",
+                "operation": "add",
+                "ingredient_id": "oil"
+              }
+            ]
+          },
+          {
+            "action": "heat",
+            "duration_seconds": 3,
+            "state_changes": [
+              {
+                "target": "pan_01",
+                "operation": "heat",
+                "level": "medium"
+              }
+            ]
+          }
+        ]
+      },
+      "cooking_duration_seconds": 60,
+      "heat": "medium"
+    },
+    {
+      "id": "te_4",
+      "order": 4,
+      "title": "Cook the tomatoes",
+      "instruction": "Add the tomato wedges and fry until softened and juicy, then season with fish sauce and sugar.",
+      "action": "fry",
+      "target": "pan_01",
+      "equipment": [
+        "pan",
+        "spatula"
+      ],
+      "ingredients": [
+        {
+          "ingredient_id": "tomatoes",
+          "quantity": 2,
+          "unit": "medium"
+        },
+        {
+          "ingredient_id": "fish_sauce",
+          "quantity": 1,
+          "unit": "tsp"
+        },
+        {
+          "ingredient_id": "sugar",
+          "quantity": 0.5,
+          "unit": "tsp"
+        }
+      ],
+      "animation": {
+        "type": "sequence",
+        "sequence": [
+          {
+            "action": "add",
+            "duration_seconds": 3,
+            "state_changes": [
+              {
+                "target": "pan_01",
+                "operation": "add",
+                "ingredient_id": "tomatoes"
+              }
+            ]
+          },
+          {
+            "action": "fry",
+            "duration_seconds": 4.5,
+            "state_changes": [
+              {
+                "operation": "transform",
+                "ingredient_id": "tomatoes",
+                "state": "wedges cooked"
+              }
+            ]
+          },
+          {
+            "action": "season",
+            "duration_seconds": 4,
+            "state_changes": [
+              {
+                "target": "pan_01",
+                "operation": "add",
+                "ingredient_id": "fish_sauce"
+              },
+              {
+                "target": "pan_01",
+                "operation": "add",
+                "ingredient_id": "sugar"
+              }
+            ]
+          }
+        ]
+      },
+      "cooking_duration_seconds": 180,
+      "heat": "medium"
+    },
+    {
+      "id": "te_5",
+      "order": 5,
+      "title": "Add the eggs",
+      "instruction": "Pour in the beaten eggs and stir gently until just set.",
+      "action": "stir",
+      "target": "pan_01",
+      "equipment": [
+        "pan",
+        "spatula"
+      ],
+      "ingredients": [
+        {
+          "ingredient_id": "eggs",
+          "quantity": 3,
+          "unit": "pc"
+        }
+      ],
+      "animation": {
+        "type": "sequence",
+        "sequence": [
+          {
+            "action": "transfer",
+            "duration_seconds": 3.5,
+            "state_changes": [
+              {
+                "operation": "move",
+                "from": "bowl_01",
+                "to": "pan_01",
+                "include": "all"
+              }
+            ]
+          },
+          {
+            "action": "stir",
+            "duration_seconds": 4,
+            "target": "pan_01",
+            "state_changes": [
+              {
+                "operation": "transform",
+                "ingredient_id": "eggs",
+                "state": "scrambled"
+              },
+              {
+                "operation": "heat",
+                "target": "pan_01",
+                "level": "low"
+              }
+            ]
+          }
+        ]
+      },
+      "cooking_duration_seconds": 60,
+      "heat": "low",
+      "tip": "Take the pan off the heat while the eggs still look slightly glossy."
+    },
+    {
+      "id": "te_6",
+      "order": 6,
+      "title": "Plate and garnish",
+      "instruction": "Slide onto a plate, scatter over the spring onion and finish with black pepper.",
+      "action": "serve",
+      "target": "plate_01",
+      "equipment": [
+        "plate"
+      ],
+      "ingredients": [
+        {
+          "ingredient_id": "spring_onion",
+          "quantity": 2,
+          "unit": "stalks"
+        },
+        {
+          "ingredient_id": "pepper",
+          "quantity": null,
+          "unit": "pinch"
+        }
+      ],
+      "animation": {
+        "type": "sequence",
+        "sequence": [
+          {
+            "action": "transfer",
+            "duration_seconds": 3.5,
+            "state_changes": [
+              {
+                "operation": "move",
+                "from": "pan_01",
+                "to": "plate_01",
+                "include": "solids"
+              },
+              {
+                "operation": "heat",
+                "target": "pan_01",
+                "level": "off"
+              },
+              {
+                "operation": "set_hot",
+                "target": "plate_01"
+              }
+            ]
+          },
+          {
+            "action": "garnish",
+            "duration_seconds": 3,
+            "state_changes": [
+              {
+                "target": "plate_01",
+                "operation": "add",
+                "ingredient_id": "spring_onion"
+              }
+            ]
+          },
+          {
+            "action": "season",
+            "duration_seconds": 2.5,
+            "state_changes": [
+              {
+                "target": "plate_01",
+                "operation": "add",
+                "ingredient_id": "pepper"
+              }
+            ]
+          },
+          {
+            "action": "serve",
+            "duration_seconds": 3,
+            "state_changes": []
+          }
+        ]
+      }
+    }
+  ]
+}

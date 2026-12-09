@@ -1,0 +1,659 @@
+{
+  "id": "demo_pho_ga",
+  "title": "Vietnamese Chicken Noodle Soup",
+  "subtitle": "Phở gà — simplified home version",
+  "description": "A fragrant clear broth with ginger, onion and star anise, poured over rice noodles and cooked chicken, finished with fresh herbs and lime.",
+  "cuisine": "Vietnamese",
+  "category": "Soup and Noodles",
+  "servings": 2,
+  "prep_time_minutes": 15,
+  "cook_time_minutes": 35,
+  "tags": [
+    "soup",
+    "noodles",
+    "demo"
+  ],
+  "demo": true,
+  "illustrative": true,
+  "note": "Demonstration recipe: quantities and times are illustrative example values. Adjust to taste and follow your noodle packet.",
+  "equipment": [
+    {
+      "id": "board",
+      "type": "cutting_board",
+      "label": "Cutting board"
+    },
+    {
+      "id": "pot_01",
+      "type": "pot",
+      "label": "Broth pot"
+    },
+    {
+      "id": "pot_02",
+      "type": "pot",
+      "label": "Noodle pot"
+    },
+    {
+      "id": "colander_01",
+      "type": "colander",
+      "label": "Colander"
+    },
+    {
+      "id": "serving_bowl_01",
+      "type": "serving_bowl",
+      "label": "Serving bowl"
+    }
+  ],
+  "ingredients": [
+    {
+      "id": "stock",
+      "name": "Chicken stock",
+      "quantity": 1000,
+      "unit": "ml",
+      "asset": "broth"
+    },
+    {
+      "id": "ginger",
+      "name": "Ginger",
+      "quantity": 20,
+      "unit": "g",
+      "asset": "ginger",
+      "preparation": "sliced"
+    },
+    {
+      "id": "onion",
+      "name": "Onion",
+      "quantity": 1,
+      "unit": "medium",
+      "asset": "onion",
+      "preparation": "sliced"
+    },
+    {
+      "id": "star_anise",
+      "name": "Star anise",
+      "quantity": 2,
+      "unit": "pc",
+      "asset": "star_anise"
+    },
+    {
+      "id": "fish_sauce",
+      "name": "Fish sauce",
+      "quantity": 1.5,
+      "unit": "tbsp",
+      "asset": "fish_sauce"
+    },
+    {
+      "id": "salt",
+      "name": "Salt",
+      "quantity": 0.5,
+      "unit": "tsp",
+      "asset": "salt"
+    },
+    {
+      "id": "sugar",
+      "name": "Sugar",
+      "quantity": 1,
+      "unit": "tsp",
+      "asset": "sugar"
+    },
+    {
+      "id": "water",
+      "name": "Water (for noodles)",
+      "quantity": 1500,
+      "unit": "ml",
+      "asset": "water"
+    },
+    {
+      "id": "noodles",
+      "name": "Flat rice noodles (dried)",
+      "quantity": 200,
+      "unit": "g",
+      "asset": "rice_noodles"
+    },
+    {
+      "id": "chicken",
+      "name": "Cooked chicken, shredded",
+      "quantity": 250,
+      "unit": "g",
+      "asset": "chicken",
+      "initial_state": "cooked shredded",
+      "preparation": "fully cooked, shredded"
+    },
+    {
+      "id": "herbs",
+      "name": "Coriander & Thai basil",
+      "quantity": 10,
+      "unit": "g",
+      "asset": "herbs",
+      "preparation": "chopped"
+    },
+    {
+      "id": "spring_onion",
+      "name": "Spring onion",
+      "quantity": 2,
+      "unit": "stalks",
+      "asset": "spring_onion",
+      "preparation": "chopped"
+    },
+    {
+      "id": "lime",
+      "name": "Lime",
+      "quantity": 1,
+      "unit": "pc",
+      "asset": "lime",
+      "preparation": "cut into wedges"
+    }
+  ],
+  "steps": [
+    {
+      "id": "step_001",
+      "order": 1,
+      "title": "Prepare the ingredients",
+      "instruction": "Slice the ginger and onion, cut the lime into wedges, then chop the spring onion and herbs. Set the dried noodles aside.",
+      "action": "slice",
+      "target": "board",
+      "equipment": [
+        "cutting_board",
+        "knife"
+      ],
+      "ingredients": [
+        {
+          "ingredient_id": "ginger",
+          "quantity": 20,
+          "unit": "g"
+        },
+        {
+          "ingredient_id": "onion",
+          "quantity": 1,
+          "unit": "medium"
+        },
+        {
+          "ingredient_id": "lime",
+          "quantity": 1,
+          "unit": "pc"
+        },
+        {
+          "ingredient_id": "spring_onion",
+          "quantity": 2,
+          "unit": "stalks"
+        },
+        {
+          "ingredient_id": "herbs",
+          "quantity": 10,
+          "unit": "g"
+        },
+        {
+          "ingredient_id": "noodles",
+          "quantity": 200,
+          "unit": "g"
+        }
+      ],
+      "animation": {
+        "type": "sequence",
+        "sequence": [
+          {
+            "action": "slice",
+            "duration_seconds": 6.5,
+            "state_changes": [
+              {
+                "operation": "transform",
+                "ingredient_id": "ginger",
+                "state": "sliced",
+                "target": "board"
+              },
+              {
+                "operation": "transform",
+                "ingredient_id": "onion",
+                "state": "sliced",
+                "target": "board"
+              },
+              {
+                "operation": "transform",
+                "ingredient_id": "lime",
+                "state": "wedges",
+                "target": "board"
+              }
+            ]
+          },
+          {
+            "action": "chop",
+            "duration_seconds": 4.5,
+            "state_changes": [
+              {
+                "operation": "transform",
+                "ingredient_id": "spring_onion",
+                "state": "chopped",
+                "target": "board"
+              },
+              {
+                "operation": "transform",
+                "ingredient_id": "herbs",
+                "state": "chopped",
+                "target": "board"
+              }
+            ]
+          }
+        ]
+      },
+      "cooking_duration_seconds": null,
+      "heat": null,
+      "tip": "Thin ginger slices release flavour faster. For a deeper broth you can char the ginger and onion first."
+    },
+    {
+      "id": "step_002",
+      "order": 2,
+      "title": "Prepare the broth",
+      "instruction": "Pour the chicken stock into the broth pot, then add the sliced ginger, onion and star anise.",
+      "action": "pour",
+      "target": "pot_01",
+      "equipment": [
+        "pot",
+        "measuring_jug"
+      ],
+      "ingredients": [
+        {
+          "ingredient_id": "stock",
+          "quantity": 1000,
+          "unit": "ml"
+        },
+        {
+          "ingredient_id": "ginger",
+          "quantity": 20,
+          "unit": "g"
+        },
+        {
+          "ingredient_id": "onion",
+          "quantity": 1,
+          "unit": "medium"
+        },
+        {
+          "ingredient_id": "star_anise",
+          "quantity": 2,
+          "unit": "pc"
+        }
+      ],
+      "animation": {
+        "type": "sequence",
+        "sequence": [
+          {
+            "action": "pour",
+            "duration_seconds": 4.5,
+            "state_changes": [
+              {
+                "target": "pot_01",
+                "operation": "add",
+                "ingredient_id": "stock"
+              }
+            ]
+          },
+          {
+            "action": "add",
+            "duration_seconds": 4,
+            "state_changes": [
+              {
+                "target": "pot_01",
+                "operation": "add",
+                "ingredient_id": "ginger"
+              },
+              {
+                "target": "pot_01",
+                "operation": "add",
+                "ingredient_id": "onion"
+              },
+              {
+                "target": "pot_01",
+                "operation": "add",
+                "ingredient_id": "star_anise"
+              }
+            ]
+          }
+        ]
+      },
+      "cooking_duration_seconds": null,
+      "heat": null
+    },
+    {
+      "id": "step_003",
+      "order": 3,
+      "title": "Cook the broth",
+      "instruction": "Bring the broth to a boil over high heat, then lower the heat and simmer gently, uncovered.",
+      "action": "simmer",
+      "target": "pot_01",
+      "equipment": [
+        "pot",
+        "stove"
+      ],
+      "ingredients": [],
+      "animation": {
+        "type": "sequence",
+        "sequence": [
+          {
+            "action": "boil",
+            "duration_seconds": 4,
+            "state_changes": [
+              {
+                "target": "pot_01",
+                "operation": "heat",
+                "level": "high"
+              }
+            ]
+          },
+          {
+            "action": "simmer",
+            "duration_seconds": 4,
+            "state_changes": [
+              {
+                "target": "pot_01",
+                "operation": "heat",
+                "level": "low"
+              }
+            ]
+          }
+        ]
+      },
+      "cooking_duration_seconds": 1200,
+      "heat": "high → low",
+      "tip": "Skim off any foam for a clearer broth. The 20-minute timer is separate from this short animation."
+    },
+    {
+      "id": "step_004",
+      "order": 4,
+      "title": "Season the broth",
+      "instruction": "Add the fish sauce, salt and sugar. Stir, taste and adjust the seasoning.",
+      "action": "season",
+      "target": "pot_01",
+      "equipment": [
+        "pot",
+        "spoon"
+      ],
+      "ingredients": [
+        {
+          "ingredient_id": "fish_sauce",
+          "quantity": 1.5,
+          "unit": "tbsp"
+        },
+        {
+          "ingredient_id": "salt",
+          "quantity": 0.5,
+          "unit": "tsp"
+        },
+        {
+          "ingredient_id": "sugar",
+          "quantity": 1,
+          "unit": "tsp"
+        }
+      ],
+      "animation": {
+        "type": "sequence",
+        "sequence": [
+          {
+            "action": "season",
+            "duration_seconds": 6,
+            "state_changes": [
+              {
+                "target": "pot_01",
+                "operation": "add",
+                "ingredient_id": "fish_sauce"
+              },
+              {
+                "target": "pot_01",
+                "operation": "add",
+                "ingredient_id": "salt"
+              },
+              {
+                "target": "pot_01",
+                "operation": "add",
+                "ingredient_id": "sugar"
+              }
+            ]
+          },
+          {
+            "action": "stir",
+            "duration_seconds": 3.5,
+            "state_changes": []
+          }
+        ]
+      },
+      "cooking_duration_seconds": null,
+      "heat": "low",
+      "tip": "Season gradually — fish sauce brands vary in saltiness."
+    },
+    {
+      "id": "step_005",
+      "order": 5,
+      "title": "Prepare the noodles",
+      "instruction": "Bring water to a boil in a separate pot, add the rice noodles and cook until just tender, then drain in a colander.",
+      "action": "boil",
+      "target": "pot_02",
+      "equipment": [
+        "pot",
+        "colander"
+      ],
+      "ingredients": [
+        {
+          "ingredient_id": "water",
+          "quantity": 1500,
+          "unit": "ml"
+        },
+        {
+          "ingredient_id": "noodles",
+          "quantity": 200,
+          "unit": "g"
+        }
+      ],
+      "animation": {
+        "type": "sequence",
+        "sequence": [
+          {
+            "action": "pour",
+            "duration_seconds": 4,
+            "state_changes": [
+              {
+                "target": "pot_02",
+                "operation": "add",
+                "ingredient_id": "water"
+              }
+            ]
+          },
+          {
+            "action": "boil",
+            "duration_seconds": 3,
+            "state_changes": [
+              {
+                "target": "pot_02",
+                "operation": "heat",
+                "level": "high"
+              }
+            ]
+          },
+          {
+            "action": "add",
+            "duration_seconds": 3,
+            "state_changes": [
+              {
+                "target": "pot_02",
+                "operation": "add",
+                "ingredient_id": "noodles"
+              }
+            ]
+          },
+          {
+            "action": "stir",
+            "duration_seconds": 3,
+            "target": "pot_02",
+            "state_changes": [
+              {
+                "operation": "transform",
+                "ingredient_id": "noodles",
+                "state": "cooked"
+              }
+            ]
+          },
+          {
+            "action": "drain",
+            "duration_seconds": 6,
+            "state_changes": [
+              {
+                "operation": "drain",
+                "from": "pot_02",
+                "to": "colander_01"
+              }
+            ]
+          }
+        ]
+      },
+      "cooking_duration_seconds": 240,
+      "duration_note": "Follow the packet — usually 3–5 minutes.",
+      "heat": "high",
+      "tip": "Rinse briefly under warm water after draining if the noodles stick."
+    },
+    {
+      "id": "step_006",
+      "order": 6,
+      "title": "Assemble the bowl",
+      "instruction": "Place the noodles and the fully cooked chicken in the serving bowl, then ladle the hot broth over them (leave the aromatics in the pot).",
+      "action": "transfer",
+      "target": "serving_bowl_01",
+      "equipment": [
+        "serving_bowl",
+        "ladle",
+        "chopsticks"
+      ],
+      "ingredients": [
+        {
+          "ingredient_id": "noodles",
+          "quantity": 200,
+          "unit": "g"
+        },
+        {
+          "ingredient_id": "chicken",
+          "quantity": 250,
+          "unit": "g"
+        },
+        {
+          "ingredient_id": "stock",
+          "quantity": 1000,
+          "unit": "ml"
+        }
+      ],
+      "animation": {
+        "type": "sequence",
+        "sequence": [
+          {
+            "action": "transfer",
+            "duration_seconds": 3.5,
+            "state_changes": [
+              {
+                "operation": "move",
+                "from": "colander_01",
+                "to": "serving_bowl_01",
+                "include": "solids"
+              }
+            ]
+          },
+          {
+            "action": "add",
+            "duration_seconds": 3,
+            "state_changes": [
+              {
+                "target": "serving_bowl_01",
+                "operation": "add",
+                "ingredient_id": "chicken"
+              }
+            ]
+          },
+          {
+            "action": "transfer",
+            "duration_seconds": 5,
+            "state_changes": [
+              {
+                "operation": "move",
+                "from": "pot_01",
+                "to": "serving_bowl_01",
+                "include": "liquids"
+              },
+              {
+                "operation": "heat",
+                "target": "pot_01",
+                "level": "off"
+              }
+            ]
+          }
+        ]
+      },
+      "cooking_duration_seconds": null,
+      "heat": null,
+      "tip": "For two servings, divide everything between two bowls."
+    },
+    {
+      "id": "step_007",
+      "order": 7,
+      "title": "Garnish",
+      "instruction": "Top with the chopped herbs and spring onion, and add the lime wedges.",
+      "action": "garnish",
+      "target": "serving_bowl_01",
+      "equipment": [
+        "serving_bowl"
+      ],
+      "ingredients": [
+        {
+          "ingredient_id": "herbs",
+          "quantity": 10,
+          "unit": "g"
+        },
+        {
+          "ingredient_id": "spring_onion",
+          "quantity": 2,
+          "unit": "stalks"
+        },
+        {
+          "ingredient_id": "lime",
+          "quantity": 1,
+          "unit": "pc"
+        }
+      ],
+      "animation": {
+        "type": "garnish",
+        "duration_seconds": 4.5
+      },
+      "state_changes": [
+        {
+          "target": "serving_bowl_01",
+          "operation": "add",
+          "ingredient_id": "herbs"
+        },
+        {
+          "target": "serving_bowl_01",
+          "operation": "add",
+          "ingredient_id": "spring_onion"
+        },
+        {
+          "target": "serving_bowl_01",
+          "operation": "add",
+          "ingredient_id": "lime"
+        }
+      ],
+      "cooking_duration_seconds": null,
+      "heat": null
+    },
+    {
+      "id": "step_008",
+      "order": 8,
+      "title": "Ready to serve",
+      "instruction": "Your chicken noodle soup is ready. Squeeze in lime to taste and enjoy while hot.",
+      "action": "serve",
+      "target": "serving_bowl_01",
+      "equipment": [
+        "serving_bowl"
+      ],
+      "ingredients": [],
+      "animation": {
+        "type": "serve",
+        "duration_seconds": 4
+      },
+      "state_changes": [],
+      "cooking_duration_seconds": null,
+      "heat": null,
+      "tip": "Add a cooking note below — what would you change next time?"
+    }
+  ]
+}

@@ -11,9 +11,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Cook3D">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest-v2.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/cook3d-192.png">
+<link rel="apple-touch-icon" href="icons/cook3d-apple-180.png">
 <!-- Cook3D 1.0.0-phase1 — single-file frontend. Data is stored separately (localStorage / IndexedDB now, Supabase in Phase 2),
      so replacing this file never overwrites recipes or user records. No API keys belong in this file. -->
 <style>
@@ -623,7 +623,8 @@ const Cook3D = (() => {
     switch (act) {
       case 'wash': case 'peel': case 'slice': case 'chop': case 'dice': case 'mince': case 'grate':
         ings.forEach(id => out.push({ operation: 'transform', ingredient_id: id, state: VERB_STATE[act] || 'chopped', target: 'board' })); break;
-      case 'add': case 'pour': case 'season': case 'garnish': case 'crack': add(); break;
+      case 'crack': ings.forEach(id => out.push({ target: tgt, operation: 'add', ingredient_id: id, state: 'cracked' })); break;
+      case 'add': case 'pour': case 'season': case 'garnish': add(); break;
       case 'heat': case 'boil': case 'simmer': add(); out.push({ target: tgt, operation: 'heat', level: normLevel(step.heat, act === 'boil' ? 'high' : act === 'simmer' ? 'low' : 'medium') }); break;
       case 'fry': add(); out.push({ target: tgt, operation: 'heat', level: normLevel(step.heat, 'medium') }); ings.forEach(id => out.push({ operation: 'transform', ingredient_id: id, state: 'fried' })); break;
       case 'mix': case 'stir': add(); break;
@@ -634,6 +635,8 @@ const Cook3D = (() => {
         else add(); break;
       default: break; // unsupported action: no invented state change — the scene shows a labelled fallback
     }
+    // eggs that go into a pan or wok are cooked there (scrambled), so they leave the pan as food, not liquid
+    if (/^(pan|wok)/.test(String(tgt)) && ['pour', 'add', 'stir', 'fry', 'mix'].includes(act)) ings.forEach(id => { if (asset((recipe.ingredients.find(i => i.id === id) || {}).asset).kind === 'egg') out.push({ operation: 'transform', ingredient_id: id, state: 'scrambled' }); });
     return out;
   }
   function normLevel(h, dflt) { h = String(h || '').toLowerCase(); if (!h) return dflt; const last = h.split(/→|->|then/).pop().trim(); if (/off/.test(last)) return 'off'; if (/medium[- ]?high|high/.test(last)) return 'high'; if (/medium[- ]?low|low|gentle/.test(last)) return 'low'; if (/medium/.test(last)) return 'medium'; return dflt; }
@@ -837,7 +840,7 @@ const Cook3D = (() => {
       const ig = R.ingredients.find(x => x.id === it.ingredient_id); const a = asset(ig.asset);
       let p = '';
       if (a.kind === 'noodle') p = noodleNest(ig.asset, it.state, 0, sy, irx * 0.78, iry * 0.7, cid + it.ingredient_id);
-      else if (a.kind === 'grain') p = '';
+      else if (a.kind === 'grain') { if (ig.asset === 'rice') { const Rn = rng(cid + 'rice'), col = parseState(it.state).cooked || it.ml > 60 ? '#fdfbf5' : a.color; for (let i = 0; i < 46; i++) { const ang = Rn() * 6.283, rad = Math.sqrt(Rn()) * 0.7; p += `<ellipse cx="${r1(Math.cos(ang) * irx * rad)}" cy="${r1(sy + Math.sin(ang) * iry * rad - 2)}" rx="2.6" ry="1.4" fill="${col}" stroke="#e6dcc6" stroke-width=".4" transform="rotate(${Math.round(Rn() * 180)} ${r1(Math.cos(ang) * irx * rad)} ${r1(sy + Math.sin(ang) * iry * rad - 2)})"/>`; } } else p = ''; }
       else {
         const Rn = rng(cid + it.ingredient_id); const st0 = parseState(it.state);
         const n = st0.cut === 'whole' ? clamp(Math.round(it.ml / 50) || 1, 1, 3) : a.kind === 'leaf' ? 9 : st0.cut === 'wedges' ? 3 : st0.cut === 'halved' ? 2 : st0.cut === 'scrambled' ? 6 : 7;
@@ -1976,7 +1979,11 @@ const Parser = (() => {
     const stepH = lines.findIndex(l => /^(instructions?|method|directions|steps|preparation|cách làm|how to make)\b[:\s]*$/i.test(l));
     let title = lines[0]; if (/^(ingredients?|instructions?|method)/i.test(title) || looksIngredient(title)) title = 'Imported recipe';
     let servings = null; const all = lines.join(' '); const sm = all.match(/(?:serves|servings?|makes|yield|khẩu phần)\s*:?\s*(\d+)/i) || all.match(/\bfor\s+(\d+)\s+(?:people|persons|servings|portions)/i); if (sm) servings = +sm[1];
-    let ingLines = [], stepLines = [];
+    let ingLines = [], stepLines = [], noteLines = [];
+    // a "Notes" / "Tips" section at the end is kept as notes, not read as steps
+    const guideH = lines.findIndex(l => /^(cook3d writing guide|how to write a recipe for cook3d)/i.test(l)); if (guideH > 0) lines.length = guideH;
+    const noteH = lines.findIndex((l, i) => i > Math.max(ingH, stepH) && /^(notes?|tips?|ghi chú|lưu ý)\b[:\s]*$/i.test(l));
+    if (noteH > 0) { noteLines = lines.slice(noteH + 1); lines.length = noteH; }
     if (ingH >= 0 && stepH > ingH) { ingLines = lines.slice(ingH + 1, stepH); stepLines = lines.slice(stepH + 1); }
     else if (stepH >= 0) { lines.slice(1, stepH).forEach(l => looksIngredient(l) && ingLines.push(l)); stepLines = lines.slice(stepH + 1); }
     else { lines.slice(1).forEach(l => { if (looksIngredient(l) && !looksStep(l)) ingLines.push(l); else if (!/^(serves|servings|prep|cook|total)/i.test(l)) stepLines.push(l); }); }
@@ -2016,7 +2023,7 @@ const Parser = (() => {
     });
     if (!ingredients.length) warnings.push('No ingredient list was recognised. Add ingredients below.');
     if (!steps.length) warnings.push('No instructions were recognised. Add steps below.');
-    return { id: uid('recipe'), title, servings, ingredients, steps, tags: [], collection_ids: [], imported: true, interpreter: 'local (simulated AI)', warnings };
+    return { id: uid('recipe'), title, servings, ingredients, steps, tags: [], collection_ids: [], imported: true, interpreter: 'local (simulated AI)', warnings, ...(noteLines.length ? { note: noteLines.join(' ').slice(0, 600) } : {}) };
   }
   function makeTitle(txt, action) {
     let t = txt.split(/[.,;:!]\s|[.,;:!]$/)[0].replace(/\s+(and|then)\s+(add|cook|stir|bring|serve|toss|garnish|season|simmer|leave|let|drain|mix|pour|fry|place|remove|set)\b.*$/i, '').trim();

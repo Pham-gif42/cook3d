@@ -17,7 +17,7 @@ It follows the Life OS approach: one `index.html` file (HTML + CSS + JavaScript)
 | ✅ Implemented | Ingredient sidebar that changes with each step, with a picture, quantity, unit, preparation, a checkbox and a servings adjuster. You can also show all ingredients |
 | ✅ Implemented | Previous / Replay / Next, pause, speed (0.5×–2×), jump to any step (progress bar or step list), resume unfinished recipes |
 | ✅ Implemented | Cooking timers that run separately from the animations. They keep running if you reload the page, ring with a sound and vibration, and can be paused or dismissed |
-| ✅ Implemented | Camera that zooms smoothly to the objects used in each step and dims everything else |
+| ✅ Implemented | Camera that zooms smoothly to the objects used in each step and dims everything else. You can turn the whole kitchen 360° by dragging, and zoom with a pinch or scroll |
 | ✅ Implemented | Home, Recipe Hub (collections and sub-collections, tags, favourites, search, cooking notes, servings scaling), recipe detail page, Settings |
 | ✅ Implemented | Recipe editor for manual entry and for reviewing imported recipes. Missing quantities and times are **highlighted, never invented** |
 | ✅ Implemented | Unsupported actions (for example “bake”) show a **clearly labelled fallback** with the written instruction |
@@ -38,9 +38,9 @@ It follows the Life OS approach: one `index.html` file (HTML + CSS + JavaScript)
 
 ```
 index.html                         ← the whole app (HTML + CSS + JS in one file)
-manifest.webmanifest               ← Home Screen app settings
+manifest-v2.webmanifest            ← Home Screen app settings
 sw.js                              ← offline support for the app shell (never stores recipe data)
-icons/                             ← app icons (iPad/iPhone/Android)
+icons/                             ← Cook3D logo app icons (iPad/iPhone/Android)
 schema/recipe.schema.json          ← the standard recipe JSON format
 examples/                          ← the two demo recipes as JSON + a sample text recipe to paste
 supabase/schema.sql                ← Phase 2 database table + security rules (run once)
@@ -69,7 +69,7 @@ Your recipes are **not** stored in `index.html`. They live in the browser's stor
 ## How to use it
 
 - **Home** → *Start cooking* opens your last unfinished recipe (or the noodle-soup demo).
-- **Cooking screen**: watch the action, do it in your own kitchen, then **tap the kitchen** (or press **Next**). Use **‹** to go back and **↻** to replay. Tap the small step bars at the top to jump to a step. If a step has a cooking time, tap **Start … timer**.
+- **Cooking screen**: watch the action, do it in your own kitchen, then **tap the kitchen** (or press **Next**). **Drag** across the kitchen to turn it around (walls, counter and decoration redraw from every angle), **pinch** or scroll to zoom, or use the ⟲ ⟳ buttons; the ⌖ button resets the view. Use **‹** to go back and **↻** to replay. Tap the small step bars at the top to jump to a step. If a step has a cooking time, tap **Start … timer**.
 - **Import** → choose *Plain text* → *Try a sample recipe* → *Extract recipe*. Check the highlighted fields, then **Save & cook**. The imported recipe gets its own scenes from the same engine.
 - **Recipe Hub**: create collections, use **⋯** to rename a collection, add a sub-collection or delete it (deleting a collection never deletes its recipes), search, add tags and favourites.
 - Keyboard (desktop): → or Space = next, ← = previous, R = replay, P = pause, Esc = exit.

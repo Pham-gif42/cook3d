@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/cook3d/recipe.schema.json",
+  "title": "Cook3D recipe",
+  "description": "Standardised recipe data read by the Cook3D engine. Recipe information is kept separate from visualisation logic; text fields are displayed as plain text and are never executed.",
+  "type": "object",
+  "required": ["id", "title", "ingredients", "steps"],
+  "properties": {
+    "id": { "type": "string", "description": "Stable id. Relationships use ids, never names." },
+    "title": { "type": "string", "minLength": 1 },
+    "subtitle": { "type": "string" },
+    "description": { "type": "string" },
+    "cuisine": { "type": "string" },
+    "category": { "type": "string" },
+    "servings": { "type": ["number", "null"], "minimum": 1 },
+    "prep_time_minutes": { "type": ["number", "null"], "minimum": 0 },
+    "cook_time_minutes": { "type": ["number", "null"], "minimum": 0 },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "collection_ids": { "type": "array", "items": { "type": "string" } },
+    "illustrative": { "type": "boolean", "description": "true when quantities are example values" },
+    "note": { "type": "string" },
+    "source": {
+      "type": "object",
+      "description": "Reference to the original recipe source",
+      "properties": {
+        "type": { "enum": ["pdf", "photo", "text", "video", "link", "manual"] },
+        "name": { "type": ["string", "null"] },
+        "mime": { "type": ["string", "null"] },
+        "size": { "type": ["number", "null"] },
+        "file_id": { "type": "string", "description": "Local IndexedDB key now; Supabase Storage path in Phase 2" },
+        "url": { "type": ["string", "null"] },
+        "original_text": { "type": "string" }
+      }
+    },
+    "equipment": {
+      "type": "array",
+      "description": "Containers used in the scene. Optional: the engine also infers containers from step targets (pot_01 → pot).",
+      "items": {
+        "type": "object",
+        "required": ["id", "type"],
+        "properties": {
+          "id": { "type": "string" },
+          "type": { "enum": ["pot", "saucepan", "pan", "wok", "bowl", "prep_bowl", "serving_bowl", "plate", "colander", "cutting_board"] },
+          "label": { "type": "string" }
+        }
+      }
+    },
+    "ingredients": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "quantity": { "type": ["number", "null"], "description": "null = unknown; never invented" },
+          "unit": { "type": "string" },
+          "preparation": { "type": "string" },
+          "asset": { "$ref": "#/$defs/asset" },
+          "initial_state": { "type": "string", "description": "e.g. 'cooked shredded' for an ingredient that is already prepared" },
+          "to_taste": { "type": "boolean" },
+          "uncertain": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "order", "instruction"],
+        "properties": {
+          "id": { "type": "string" },
+          "order": { "type": "integer", "minimum": 1 },
+          "title": { "type": "string" },
+          "instruction": { "type": "string" },
+          "action": { "type": "string", "description": "One of the supported actions; anything else shows a labelled fallback", "examples": ["pour", "slice"] },
+          "ingredients": {
+            "type": "array",
+            "items": { "type": "object", "required": ["ingredient_id"], "properties": { "ingredient_id": { "type": "string" }, "quantity": { "type": ["number", "null"] }, "unit": { "type": "string" } } }
+          },
+          "equipment": { "type": "array", "items": { "type": "string" } },
+          "target": { "type": ["string", "null"], "description": "Container id the action happens in, e.g. pot_01 or board" },
+          "source": { "type": "string", "description": "For transfer / serve / drain: container the food comes from" },
+          "animation": {
+            "type": "object",
+            "properties": {
+              "type": { "type": "string" },
+              "duration_seconds": { "type": "number", "minimum": 0.5 },
+              "sequence": {
+                "type": "array",
+                "description": "Optional sub-actions played in order within one step (e.g. pour stock, then add aromatics)",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "action": { "type": "string" },
+                    "target": { "type": "string" },
+                    "duration_seconds": { "type": "number" },
+                    "state_changes": { "type": "array", "items": { "$ref": "#/$defs/stateChange" } }
+                  }
+                }
+              }
+            }
+          },
+          "state_changes": { "type": "array", "items": { "$ref": "#/$defs/stateChange" }, "description": "If omitted, the engine derives changes from action + ingredients + target" },
+          "cooking_duration_seconds": { "type": ["number", "null"], "description": "Real cooking time — drives the timer, independent of animation length" },
+          "duration_note": { "type": "string" },
+          "heat": { "type": ["string", "null"] },
+          "temperature": { "type": "object", "properties": { "value": { "type": "number" }, "unit": { "enum": ["C", "F"] } } },
+          "tip": { "type": "string" },
+          "warnings": { "type": "array", "items": { "type": "string" } },
+          "uncertain": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "asset": {
+      "enum": ["water", "broth", "oil", "soy_sauce", "fish_sauce", "milk", "salt", "sugar", "pepper", "flour", "rice", "garlic", "onion", "ginger", "carrot", "potato", "tomato", "lime", "mushroom", "spring_onion", "herbs", "chili", "star_anise", "egg", "chicken", "beef", "fish", "rice_noodles", "pasta", "butter", "cheese", "bean_sprouts", "generic"]
+    },
+    "stateChange": {
+      "type": "object",
+      "required": ["operation"],
+      "properties": {
+        "operation": { "enum": ["add", "transform", "transform_all", "move", "drain", "heat", "remove", "set_hot"] },
+        "target": { "type": "string" },
+        "ingredient_id": { "type": "string" },
+        "state": { "type": "string", "description": "Words such as whole, sliced, chopped, diced, minced, wedges, shredded, grated, cracked, beaten, scrambled, cooked, fried" },
+        "from": { "type": "string" },
+        "to": { "type": "string" },
+        "include": { "enum": ["all", "solids", "liquids"] },
+        "ingredient_ids": { "type": "array", "items": { "type": "string" } },
+        "level": { "enum": ["off", "low", "medium", "high"] },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string" },
+        "value": { "type": "boolean" }
+      }
+    }
+  },
+  "x-supported-actions": ["slice", "chop", "dice", "mince", "grate", "peel", "wash", "pour", "add", "crack", "stir", "mix", "whisk", "heat", "boil", "simmer", "fry", "season", "garnish", "transfer", "drain", "serve", "rest"]
+}
