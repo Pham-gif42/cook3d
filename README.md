@@ -1,4 +1,4 @@
-# Cook3D — Interactive AI Cooking (Phase 1 prototype)
+# Cook3D — Interactive AI Cooking (Phases 1 + 2)
 
 Cook3D turns a recipe into an illustrated, animated kitchen. You tap the scene to go to the next step, and the ingredients and quantities for each step appear beside it.
 
@@ -25,8 +25,7 @@ It follows the Life OS approach: one `index.html` file (HTML + CSS + JavaScript)
 | ✅ Implemented | Metric / US units, Home Screen install (manifest + icons + offline shell), iPad landscape and portrait, iPhone and desktop layouts |
 | ✅ Implemented | Two demo recipes: **Vietnamese chicken noodle soup** (8 steps, as specified) and **Tomato & egg stir-fry**. The second one shows that the same engine works with different equipment (pan, mixing bowl, plate) |
 | 🟡 **Simulated** | *Recipe interpreter*: a **local rule-based parser** stands in for the AI. It reads pasted text and text-based PDFs, picks out ingredients, quantities, units, actions, containers, times, temperatures and heat, and flags anything it is unsure about. It runs on the device and sends nothing anywhere |
-| 🟡 Simulated | *Account*: local mode only (no sign-in yet) |
-| ⏳ **Planned – Phase 2** | Supabase sign-in, cloud database, private file storage, sync between devices. **The SQL is included and ready**; connecting the app is the Phase 2 work |
+| ✅ **Implemented – Phase 2** | Supabase sign-in (email + password, or an emailed sign-in link), cloud database with per-user security (Row Level Security), private storage for original PDFs/photos/videos, autosave, sync between iPad / iPhone / computer, offline editing with automatic retry when you're back online, and a save-status pill (“Saving to cloud…”, “Saved & synced”, “Offline — will sync”). **Switches on once you connect your own Supabase project** (steps below). Until then the app works on the device as before |
 | ⏳ Planned – Phase 3 | AI conversion of PDFs, photos and handwriting through a secure Edge Function. **A draft function is included but has not been deployed or tested** |
 | ⏳ Planned – Phase 4 | Video conversion (transcripts, frames, order of actions) |
 | ⏳ Planned – Phase 5 | More ingredients, equipment and animations, other viewing angles, voice guidance, substitutions, Vietnamese interface and multilingual instructions |
@@ -44,8 +43,8 @@ sw.js                              ← offline support for the app shell (never 
 icons/                             ← app icons (iPad/iPhone/Android)
 schema/recipe.schema.json          ← the standard recipe JSON format
 examples/                          ← the two demo recipes as JSON + a sample text recipe to paste
-supabase/schema.sql                ← Phase 2 database table + security rules
-supabase/storage.sql               ← Phase 2 private file bucket + security rules
+supabase/schema.sql                ← Phase 2 database table + security rules (run once)
+supabase/storage.sql               ← Phase 2 private file bucket + security rules (run once)
 supabase/functions/interpret-recipe/index.ts   ← Phase 3 AI function (DRAFT, not deployed)
 README.md
 ```
@@ -63,7 +62,7 @@ README.md
 ### Updating later without losing recipes
 Your recipes are **not** stored in `index.html`. They live in the browser's storage on each device now, and in Supabase from Phase 2. To update the app, upload the new `index.html` and commit. Your recipes stay where they are. It is still a good habit to tap **Settings → Export backup** before a big update.
 
-> Note: on an iPad, recipes saved in Safari and recipes saved in the Home Screen app are kept separately by iOS until cloud sync arrives in Phase 2. Pick one and stick with it, and use Export/Import backup to move recipes between them.
+> Note: on an iPad, Safari and the Home Screen app keep separate local copies. Once cloud sync is switched on and you sign in on both, they share the same recipes.
 
 ---
 
@@ -93,13 +92,24 @@ PDF / image / text / video → interpreter → your review → recipe JSON → S
 
 ---
 
-## Phase 2: Supabase setup (when you're ready)
+## Switch on cloud sync (Phase 2)
 
-1. Create a **new** Supabase project (keep it separate from Life OS).
-2. SQL Editor → run `supabase/schema.sql`, then `supabase/storage.sql`.
-3. Authentication → enable Email sign-in. Add your GitHub Pages address under *URL Configuration*.
-4. The app then needs its Supabase connection (project URL + **anon public** key — these two are safe to put in the frontend; RLS protects the data). This wiring, plus autosave and sync, is the Phase 2 build.
-5. Never put the **service_role** key or any AI API key in `index.html`.
+About 10 minutes, done once. Everything happens in your browser.
+
+1. **Create a project.** Go to supabase.com → **New project** → name it `cook3d` (keep it separate from Life OS) → choose a strong database password and a region near you (e.g. Singapore or Frankfurt) → **Create**.
+2. **Create the table.** In the project, open **SQL Editor** → **New query** → paste everything from `supabase/schema.sql` → **Run**. Then do the same with `supabase/storage.sql`.
+3. **Allow sign-in from your app.** **Authentication → URL Configuration**: set **Site URL** to your app address (e.g. `https://pham-gif42.github.io/cook3d/`) and add the same address under **Redirect URLs**. This makes confirmation emails and sign-in links come back to Cook3D.
+4. **Copy two values.** **Project Settings → API** (called *Data API* / *API Keys* in newer dashboards): copy the **Project URL** and the **anon public** key (newer projects call it the **publishable** key, starting `sb_publishable_`).
+   ⚠️ Never use the **service_role** or **secret** key. Cook3D refuses them.
+5. **Connect.** Open Cook3D → **Settings → Account & cloud sync** → paste both values → **Connect** → **Create account** (or **Sign in**). If Supabase asks you to confirm your email, open the email on the same device, then sign in.
+6. **On your other devices**, open Cook3D, paste the same two values, and sign in with the same account. Recipes appear within a few seconds.
+
+How it behaves:
+- Every change is saved on the device first, then sent to the cloud about a second later. With no internet, changes wait and are sent automatically when you reconnect.
+- If the same recipe was changed on two devices, the **most recent change wins**.
+- Original files you import are stored in your **private** bucket, and other devices download them when you open them.
+- **Sign out** removes your recipes from that device (they stay in your account), so someone else can use the device safely. If you're offline with unsent changes, Cook3D warns you first.
+- Optional: so you don't have to paste the keys on each device, a developer can add `<script>window.COOK3D_CONFIG={supabaseUrl:'…',supabaseAnonKey:'…'}</script>` near the top of `index.html`. The anon/publishable key is designed to be public; Row Level Security protects the data.
 
 ## Phase 3: AI conversion (draft included)
 
@@ -116,8 +126,9 @@ Tested in Chrome (automated) at desktop (1440×900), iPad landscape (1180×820),
 - Timers start, keep running through a reload and stay separate from the animations.
 - Importing the sample text recipe, reviewing it, saving it and cooking it (8 steps, generated scenes). The fallback for an unsupported “roast in the oven” step.
 - Cooking notes and progress persist after reloading; both example recipes validate against the JSON schema.
+- **Phase 2 sync, against a simulated Supabase backend:** connect, create an account and upload the device's recipes; a second “device” signing in receives favourites, notes and edits; deleting on one device removes it from the other; changes made offline are sent on reconnect; when the same recipe changes on two devices the newer version wins on both; sign-out clears the device copy.
 
-**Not yet tested:** real Safari on an iPad or iPhone (please try it on your devices), PDF text extraction (it loads a PDF reader from cdnjs the first time, so it needs internet), and anything in Phase 2–4. Supabase security (stopping users from seeing each other's recipes) is written into the SQL but can only be verified once the project exists.
+**Not yet tested:** real Safari on an iPad or iPhone, PDF text extraction (it loads a PDF reader from cdnjs the first time, so it needs internet), and sync against a **real** Supabase project, because none existed for this build. The SQL security rules can only be checked once your project is created. After you connect, a quick check: sign in on two devices, favourite a recipe on one, and it should appear on the other within a minute.
 
 **Known limits:** browser storage holds about 5–10 MB of recipes (original files are stored separately), the scene is an isometric illustration rather than free 3D rotation or a physics simulation, and only the listed actions are animated. Everything else shows the labelled fallback.
 
