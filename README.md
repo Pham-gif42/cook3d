@@ -10,7 +10,9 @@ It follows the Life OS approach: one `index.html` file (HTML + CSS + JavaScript)
 
 | Status | Feature |
 |---|---|
-| ✅ **Implemented** | Interactive isometric SVG kitchen (counter, stove with burners, cutting board, pots, pan, bowls, colander, plate, tools) |
+| ✅ **New** | **3D professional kitchen** (three.js / WebGL): stainless counters and sink, pro range with cast-iron grates and blue knobs, extraction hood, butcher-block board, chef's knife, steel pots with reflections, lighting and shadows, steam, bubbles and gas flames. Drag empty space to look around, pinch to zoom |
+| ✅ **New** | **Hands-on cooking** (default): swipe across food to cut it, drag ingredients into pots and pans, tap the right knob to light the burner, draw circles to stir or whisk, drag a pot over the colander to drain. **▶ Show me** plays the action for you; **Watch** mode shows every step automatically. Switch any time |
+| ✅ **Implemented** | Illustrated (2D) isometric kitchen, kept as a lighter option and as the automatic fallback on devices without 3D graphics (Settings → Kitchen view) |
 | ✅ Implemented | **Reusable, data-driven cooking engine** with four libraries: 32 ingredients (with whole / sliced / chopped / diced / minced / wedges / shredded / cooked… states), 10 kinds of container plus tools, 23 cooking actions, and effects (steam, boiling and simmering bubbles, flames, pouring, stirring, sizzling, draining) |
 | ✅ Implemented | State continuity: stock poured in step 2 is still in the pot in step 3, chopped food stays chopped, and going **back** rebuilds the correct scene. Replaying a step never duplicates ingredients |
 | ✅ Implemented | Tap the scene to move forward. Tapping ingredients, checkboxes, timers or controls never moves you forward. The recipe never moves on by itself when an animation finishes |
@@ -40,6 +42,7 @@ It follows the Life OS approach: one `index.html` file (HTML + CSS + JavaScript)
 index.html                         ← the whole app (HTML + CSS + JS in one file)
 manifest-v2.webmanifest            ← Home Screen app settings
 sw.js                              ← offline support for the app shell (never stores recipe data)
+vendor/three.min.js                ← 3D library (three.js r160, MIT licence), served from your own site
 icons/                             ← Cook3D logo app icons (iPad/iPhone/Android)
 schema/recipe.schema.json          ← the standard recipe JSON format
 examples/                          ← the two demo recipes as JSON + a sample text recipe to paste

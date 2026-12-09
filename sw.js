@@ -1,8 +1,8 @@
 /* Cook3D service worker — offline app shell.
    Network-first for the page (so updates appear straight away), cache fallback when offline.
    It only caches the app's own files; recipe data lives in localStorage / IndexedDB, never in this cache. */
-const CACHE = 'cook3d-shell-v2';
-const SHELL = ['./', './index.html', './manifest-v2.webmanifest', './icons/cook3d-192.png', './icons/cook3d-512.png', './icons/cook3d-apple-180.png'];
+const CACHE = 'cook3d-shell-v3';
+const SHELL = ['./', './index.html', './manifest-v2.webmanifest', './icons/cook3d-192.png', './icons/cook3d-512.png', './icons/cook3d-apple-180.png', './vendor/three.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
